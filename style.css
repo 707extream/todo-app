@@ -55,6 +55,78 @@ body {
   letter-spacing: 0.0125em;
 }
 
+.app-bar__user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-bar__email {
+  font-size: 0.85rem;
+  opacity: 0.9;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-bar__logout {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.85rem;
+  font-family: inherit;
+  color: var(--md-on-primary);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 18px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.app-bar__logout:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* 로그인 카드 */
+.auth-card__title {
+  font-size: 1.3rem;
+  font-weight: 500;
+  margin-bottom: 8px;
+}
+
+.auth-card__desc {
+  color: var(--md-on-surface-variant);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.auth-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.auth-message {
+  margin-top: 16px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--md-on-surface-variant);
+}
+
+.auth-message--ok {
+  color: #2e7d52;
+}
+
+.auth-message--error {
+  color: var(--md-error);
+}
+
+[hidden] {
+  display: none !important;
+}
+
 /* ===== Layout ===== */
 .app {
   display: flex;

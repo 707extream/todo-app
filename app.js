@@ -4,6 +4,9 @@ const SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhibHdva2J5bHZsbndhcnh6aW9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3NjEzNTgsImV4cCI6MjA5ODMzNzM1OH0.a0rKiBBfhJYtb1thc4xTLQ2in9mfpxsebFOlfVmGXP0";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// 매직 링크 클릭 후 돌아올 주소 (Supabase Auth의 Site URL / Redirect URLs에 등록된 값과 일치해야 함)
+const REDIRECT_URL = "https://707extream.github.io/todo-app/";
+
 const PRIORITY_LABELS = { high: "높음", medium: "중간", low: "낮음" };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 
@@ -12,6 +15,17 @@ const input = document.getElementById("todo-input");
 const prioritySelect = document.getElementById("priority-select");
 const list = document.getElementById("todo-list");
 const emptyMessage = document.getElementById("empty-message");
+
+// 인증 관련 요소
+const authView = document.getElementById("auth-view");
+const appView = document.getElementById("app-view");
+const authForm = document.getElementById("auth-form");
+const emailInput = document.getElementById("email-input");
+const magicBtn = document.getElementById("magic-btn");
+const authMessage = document.getElementById("auth-message");
+const userArea = document.getElementById("user-area");
+const userEmail = document.getElementById("user-email");
+const logoutBtn = document.getElementById("logout-btn");
 
 let todos = [];
 let draggedId = null;
@@ -239,8 +253,72 @@ form.addEventListener("submit", (e) => {
   input.focus();
 });
 
-// ===== 초기 로드 =====
+// ===== 인증 (매직 링크) =====
+function showLoggedIn(session) {
+  authView.hidden = true;
+  appView.hidden = false;
+  userArea.hidden = false;
+  userEmail.textContent = session.user.email || "";
+}
+
+function showLoggedOut() {
+  appView.hidden = true;
+  userArea.hidden = true;
+  authView.hidden = false;
+  todos = [];
+  list.innerHTML = "";
+}
+
+// 매직 링크 발송
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = emailInput.value.trim();
+  if (!email) return;
+
+  magicBtn.disabled = true;
+  authMessage.textContent = "메일 보내는 중...";
+  authMessage.className = "auth-message";
+
+  const { error } = await db.auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: REDIRECT_URL },
+  });
+
+  magicBtn.disabled = false;
+  if (error) {
+    console.error("로그인 링크 발송 실패:", error);
+    authMessage.textContent = "발송 실패: " + error.message;
+    authMessage.className = "auth-message auth-message--error";
+  } else {
+    authMessage.textContent = `${email} 으로 로그인 링크를 보냈습니다. 메일함을 확인해 주세요.`;
+    authMessage.className = "auth-message auth-message--ok";
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  await db.auth.signOut();
+});
+
+// 로그인 상태 변화 감지 → UI 전환 및 데이터 로드
+db.auth.onAuthStateChange(async (event, session) => {
+  if (event === "INITIAL_SESSION") return; // 최초 세션은 아래 getSession에서 처리
+  if (session) {
+    showLoggedIn(session);
+    todos = await fetchTodos();
+    render();
+  } else {
+    showLoggedOut();
+  }
+});
+
+// ===== 초기 세션 확인 =====
 (async () => {
-  todos = await fetchTodos();
-  render();
+  const { data } = await db.auth.getSession();
+  if (data.session) {
+    showLoggedIn(data.session);
+    todos = await fetchTodos();
+    render();
+  } else {
+    showLoggedOut();
+  }
 })();

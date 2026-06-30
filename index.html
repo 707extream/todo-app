@@ -14,10 +14,39 @@
   <header class="app-bar">
     <span class="material-icons app-bar__icon">checklist</span>
     <h1 class="app-bar__title">할 일 목록</h1>
+    <div class="app-bar__user" id="user-area" hidden>
+      <span class="app-bar__email" id="user-email"></span>
+      <button type="button" class="app-bar__logout" id="logout-btn">로그아웃</button>
+    </div>
   </header>
 
   <main class="app">
-    <section class="card">
+    <!-- 로그인 화면 -->
+    <section class="card auth-card" id="auth-view" hidden>
+      <h2 class="auth-card__title">로그인</h2>
+      <p class="auth-card__desc">가입/로그인 링크를 이메일로 보내드립니다. 메일의 링크를 클릭하면 로그인됩니다.</p>
+      <form id="auth-form" class="auth-form">
+        <div class="text-field">
+          <input
+            type="email"
+            id="email-input"
+            class="text-field__input"
+            placeholder=" "
+            autocomplete="email"
+            required
+          >
+          <label for="email-input" class="text-field__label">이메일 주소</label>
+        </div>
+        <button type="submit" class="add-btn" id="magic-btn">
+          <span class="material-icons">mail</span>
+          <span class="add-btn__label">로그인 링크 보내기</span>
+        </button>
+      </form>
+      <p class="auth-message" id="auth-message"></p>
+    </section>
+
+    <!-- 할 일 화면 -->
+    <section class="card" id="app-view" hidden>
       <form id="todo-form" class="todo-form">
         <div class="text-field">
           <input
