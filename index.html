@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Todo List</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-bar">
+    <span class="material-icons app-bar__icon">checklist</span>
+    <h1 class="app-bar__title">할 일 목록</h1>
+  </header>
+
+  <main class="app">
+    <section class="card">
+      <form id="todo-form" class="todo-form">
+        <div class="text-field">
+          <input
+            type="text"
+            id="todo-input"
+            class="text-field__input"
+            placeholder=" "
+            autocomplete="off"
+            required
+          >
+          <label for="todo-input" class="text-field__label">할 일을 입력하세요</label>
+        </div>
+
+        <div class="select-field">
+          <select id="priority-select" class="select-field__select">
+            <option value="high">높음</option>
+            <option value="medium" selected>중간</option>
+            <option value="low">낮음</option>
+          </select>
+          <span class="material-icons select-field__arrow">arrow_drop_down</span>
+        </div>
+
+        <button type="submit" class="add-btn">
+          <span class="material-icons">add</span>
+          <span class="add-btn__label">추가</span>
+        </button>
+      </form>
+
+      <ul id="todo-list" class="todo-list"></ul>
+
+      <p id="empty-message" class="empty-message">할 일이 없습니다.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
