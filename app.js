@@ -1,4 +1,8 @@
-const STORAGE_KEY = "todos";
+// ===== Supabase 설정 (anon public key — RLS로 보호되므로 공개 가능) =====
+const SUPABASE_URL = "https://xblwokbylvlnwarxzioe.supabase.co";
+const SUPABASE_ANON_KEY =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhibHdva2J5bHZsbndhcnh6aW9lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3NjEzNTgsImV4cCI6MjA5ODMzNzM1OH0.a0rKiBBfhJYtb1thc4xTLQ2in9mfpxsebFOlfVmGXP0";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const PRIORITY_LABELS = { high: "높음", medium: "중간", low: "낮음" };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
@@ -9,32 +13,28 @@ const prioritySelect = document.getElementById("priority-select");
 const list = document.getElementById("todo-list");
 const emptyMessage = document.getElementById("empty-message");
 
-let todos = loadTodos();
+let todos = [];
 let draggedId = null;
 
-// 로컬 스토리지에서 할 일 목록 불러오기
-function loadTodos() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-  } catch {
+// ===== 데이터 접근 (Supabase) =====
+async function fetchTodos() {
+  const { data, error } = await db.from("todos").select("*");
+  if (error) {
+    console.error("불러오기 실패:", error);
     return [];
   }
+  return data || [];
 }
 
-// 로컬 스토리지에 저장
-function saveTodos() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
-}
-
-// 우선순위(높음 > 중간 > 낮음) 기준 안정 정렬. 같은 등급은 배열 순서(수동 정렬) 유지
+// 우선순위(높음>중간>낮음) → 같은 등급은 position 오름차순
 function sortedTodos() {
-  return [...todos].sort(
-    (a, b) =>
-      PRIORITY_RANK[a.priority || "medium"] - PRIORITY_RANK[b.priority || "medium"]
-  );
+  return [...todos].sort((a, b) => {
+    const r = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    return r !== 0 ? r : a.position - b.position;
+  });
 }
 
-// 화면 렌더링
+// ===== 렌더링 =====
 function render() {
   list.innerHTML = "";
   emptyMessage.classList.toggle("hidden", todos.length > 0);
@@ -91,44 +91,74 @@ function render() {
   });
 }
 
-// 1) 할 일 추가
-function addTodo(text, priority) {
-  todos.push({
-    id: Date.now().toString(),
-    text,
-    priority,
-    completed: false,
-  });
-  saveTodos();
+// ===== 1) 할 일 추가 =====
+async function addTodo(text, priority) {
+  // 새 항목은 해당 등급 맨 뒤로 → 큰 position 값 부여
+  const position = Date.now();
+  const { data, error } = await db
+    .from("todos")
+    .insert({ text, priority, completed: false, position })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("추가 실패:", error);
+    alert("추가에 실패했습니다. (콘솔 확인)");
+    return;
+  }
+  todos.push(data);
   render();
 }
 
-// 2) 할 일 완료 체크 토글
-function toggleTodo(id) {
-  todos = todos.map((todo) =>
-    todo.id === id ? { ...todo, completed: !todo.completed } : todo
-  );
-  saveTodos();
+// ===== 2) 완료 토글 (낙관적 갱신) =====
+async function toggleTodo(id) {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo) return;
+  const next = !todo.completed;
+  todo.completed = next;
   render();
+
+  const { error } = await db.from("todos").update({ completed: next }).eq("id", id);
+  if (error) {
+    console.error("완료 토글 실패:", error);
+    todo.completed = !next;
+    render();
+  }
 }
 
-// 우선순위 변경
-function changePriority(id, priority) {
-  todos = todos.map((todo) =>
-    todo.id === id ? { ...todo, priority } : todo
-  );
-  saveTodos();
+// ===== 우선순위 변경 =====
+async function changePriority(id, priority) {
+  const todo = todos.find((t) => t.id === id);
+  if (!todo) return;
+  const prev = todo.priority;
+  todo.priority = priority;
   render();
+
+  const { error } = await db.from("todos").update({ priority }).eq("id", id);
+  if (error) {
+    console.error("우선순위 변경 실패:", error);
+    todo.priority = prev;
+    render();
+  }
 }
 
-// 3) 할 일 삭제
-function deleteTodo(id) {
-  todos = todos.filter((todo) => todo.id !== id);
-  saveTodos();
+// ===== 3) 삭제 (낙관적 갱신) =====
+async function deleteTodo(id) {
+  const idx = todos.findIndex((t) => t.id === id);
+  if (idx === -1) return;
+  const removed = todos[idx];
+  todos.splice(idx, 1);
   render();
+
+  const { error } = await db.from("todos").delete().eq("id", id);
+  if (error) {
+    console.error("삭제 실패:", error);
+    todos.splice(idx, 0, removed);
+    render();
+  }
 }
 
-// 드래그 중 커서 위치 기준으로 삽입할 위치(앞 요소) 계산
+// ===== 드래그 앤 드롭 =====
 function getDragAfterElement(y) {
   const items = [...list.querySelectorAll(".todo-item:not(.dragging)")];
   return items.reduce(
@@ -144,7 +174,6 @@ function getDragAfterElement(y) {
   ).element;
 }
 
-// 드래그 오버: dragging 요소를 실시간으로 이동
 list.addEventListener("dragover", (e) => {
   e.preventDefault();
   const dragging = list.querySelector(".dragging");
@@ -157,33 +186,48 @@ list.addEventListener("dragover", (e) => {
   }
 });
 
-// 드롭 완료: DOM 순서로 배열 재구성 + 등급 경계를 넘었으면 등급 변경
-function onDragEnd() {
+// 드롭 완료: 새 위치의 이웃 기준으로 등급/순서(position) 계산 후 해당 행만 갱신
+async function onDragEnd() {
   const dragging = list.querySelector(".dragging");
   if (dragging) dragging.classList.remove("dragging");
-  if (!draggedId) return;
-
-  const newOrder = [...list.querySelectorAll(".todo-item")].map(
-    (li) => li.dataset.id
-  );
-
-  // DOM 표시 순서대로 todos 배열 재정렬
-  todos.sort((a, b) => newOrder.indexOf(a.id) - newOrder.indexOf(b.id));
-
-  // 드래그된 항목의 등급을 새 위치의 이웃에 맞춰 조정
-  const idx = newOrder.indexOf(draggedId);
-  const prevId = newOrder[idx - 1];
-  const nextId = newOrder[idx + 1];
-  const neighborId = prevId || nextId;
-  if (neighborId) {
-    const neighbor = todos.find((t) => t.id === neighborId);
-    const dragged = todos.find((t) => t.id === draggedId);
-    if (neighbor && dragged) dragged.priority = neighbor.priority;
-  }
-
+  const id = draggedId;
   draggedId = null;
-  saveTodos();
+  if (!id) return;
+
+  const order = [...list.querySelectorAll(".todo-item")].map((li) => li.dataset.id);
+  const idx = order.indexOf(id);
+  const dragged = todos.find((t) => t.id === id);
+  const prev = idx > 0 ? todos.find((t) => t.id === order[idx - 1]) : null;
+  const next = idx < order.length - 1 ? todos.find((t) => t.id === order[idx + 1]) : null;
+  if (!dragged) return;
+
+  // 등급 결정: 앞 이웃 우선, 없으면 뒤 이웃
+  const newPriority = prev ? prev.priority : next ? next.priority : dragged.priority;
+
+  // position 결정: 같은 등급 이웃 사이면 중간값, 경계면 한쪽 기준 ±1
+  const prevSame = prev && prev.priority === newPriority ? prev : null;
+  const nextSame = next && next.priority === newPriority ? next : null;
+  let newPosition;
+  if (prevSame && nextSame) newPosition = (prevSame.position + nextSame.position) / 2;
+  else if (prevSame) newPosition = prevSame.position + 1;
+  else if (nextSame) newPosition = nextSame.position - 1;
+  else newPosition = dragged.position;
+
+  const before = { priority: dragged.priority, position: dragged.position };
+  dragged.priority = newPriority;
+  dragged.position = newPosition;
   render();
+
+  const { error } = await db
+    .from("todos")
+    .update({ priority: newPriority, position: newPosition })
+    .eq("id", id);
+  if (error) {
+    console.error("순서/등급 갱신 실패:", error);
+    dragged.priority = before.priority;
+    dragged.position = before.position;
+    render();
+  }
 }
 
 form.addEventListener("submit", (e) => {
@@ -195,5 +239,8 @@ form.addEventListener("submit", (e) => {
   input.focus();
 });
 
-// 4) 데이터는 로컬 스토리지에 저장 (초기 렌더링)
-render();
+// ===== 초기 로드 =====
+(async () => {
+  todos = await fetchTodos();
+  render();
+})();
